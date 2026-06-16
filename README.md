@@ -20,13 +20,31 @@ Sigue siempre el mismo flujo (salvo que le pidas otra cosa):
    típicos.
 4. **El cierre activo** — un ejercicio o pregunta para chequear que entendiste.
 
-## Requisitos
+Hay dos formas de usarlo:
+
+- **`profepar.html` (archivo único, sin instalar nada)** — la más rápida para
+  arrancar. Abrís el archivo en el navegador y listo. ⬇️ Ver más abajo.
+- **Servidor con Node** — pensado para más adelante, cuando quieras ampliar
+  capacidades.
+
+## Opción rápida: el HTML stand-alone
+
+1. Descargá / abrí **`profepar.html`** con doble clic (se abre en tu navegador).
+2. La primera vez te va a pedir tu **API key de Claude** (se consigue en
+   [console.anthropic.com](https://console.anthropic.com/) → Settings → API Keys).
+3. Pegala y ya podés charlar.
+
+> 🔒 La clave se guarda **solo en tu navegador** (localStorage) y se manda
+> únicamente a la API de Claude. Es ideal para uso personal en tu compu; no
+> subas el archivo a un sitio público con la clave adentro.
+
+## Requisitos (solo para la versión con servidor)
 
 - [Node.js](https://nodejs.org/) 20 o superior.
 - Una **API key de Claude** (se obtiene en
   [console.anthropic.com](https://console.anthropic.com/) → Settings → API Keys).
 
-## Puesta en marcha
+## Puesta en marcha (versión con servidor)
 
 ```bash
 # 1. Instalar dependencias

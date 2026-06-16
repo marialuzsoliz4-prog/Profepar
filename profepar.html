@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Profe Par — tu profesor particular</title>
+    <meta
+      name="description"
+      content="Asistente personal para la carrera de Actuario (UBA). Explica en criollo, con ejemplos reales, y refuerza con teoría, práctica y simulacros."
+    />
+
+    <!-- Render de Markdown -->
+    <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+    <!-- Render de fórmulas matemáticas (KaTeX) -->
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css"
+    />
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+    ></script>
+
+    <style>
+      :root {
+        --bg: #0f1419;
+        --bg-panel: #161b22;
+        --bg-elev: #1c2430;
+        --border: #2a3340;
+        --text: #e6edf3;
+        --text-dim: #9aa7b4;
+        --accent: #4cc2a8;
+        --accent-strong: #36a78f;
+        --user-bubble: #233041;
+        --assistant-bubble: #161b22;
+        --danger: #e5736b;
+        --radius: 14px;
+        --maxw: 820px;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; }
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        font-size: 16px;
+        line-height: 1.6;
+      }
+      .app {
+        display: flex;
+        flex-direction: column;
+        height: 100dvh;
+        max-width: var(--maxw);
+        margin: 0 auto;
+      }
+
+      /* ---------- Topbar ---------- */
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 18px;
+        border-bottom: 1px solid var(--border);
+        background: var(--bg-panel);
+        flex-wrap: wrap;
+      }
+      .brand { display: flex; align-items: center; gap: 12px; }
+      .brand-mark {
+        display: grid; place-items: center;
+        width: 42px; height: 42px;
+        border-radius: 12px;
+        background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+        color: #06281f; font-size: 24px; font-weight: 700;
+      }
+      .brand h1 { margin: 0; font-size: 18px; letter-spacing: 0.2px; }
+      .brand p { margin: 2px 0 0; font-size: 12.5px; color: var(--text-dim); }
+      .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      .controls label { font-size: 13px; color: var(--text-dim); }
+      select, button {
+        font: inherit; color: var(--text);
+        background: var(--bg-elev); border: 1px solid var(--border);
+        border-radius: 10px; padding: 8px 12px; cursor: pointer;
+      }
+      select { max-width: 220px; }
+      button:hover, select:hover { border-color: var(--accent-strong); }
+      .icon-btn { padding: 8px 10px; }
+
+      /* ---------- Chat ---------- */
+      .chat {
+        flex: 1; overflow-y: auto; padding: 22px 18px;
+        display: flex; flex-direction: column; gap: 18px; scroll-behavior: smooth;
+      }
+      .msg { display: flex; gap: 12px; max-width: 100%; }
+      .msg .avatar {
+        flex-shrink: 0; width: 32px; height: 32px; border-radius: 9px;
+        display: grid; place-items: center; font-size: 14px; font-weight: 700;
+      }
+      .msg.user { flex-direction: row-reverse; }
+      .msg.user .avatar { background: var(--user-bubble); color: var(--text); }
+      .msg.assistant .avatar {
+        background: linear-gradient(135deg, var(--accent), var(--accent-strong)); color: #06281f;
+      }
+      .bubble {
+        padding: 12px 16px; border-radius: var(--radius);
+        border: 1px solid var(--border); overflow-wrap: anywhere;
+      }
+      .msg.user .bubble { background: var(--user-bubble); border-top-right-radius: 4px; }
+      .msg.assistant .bubble { background: var(--assistant-bubble); border-top-left-radius: 4px; width: 100%; }
+      .bubble.error { border-color: var(--danger); color: var(--danger); }
+      .bubble p { margin: 0 0 10px; }
+      .bubble p:last-child { margin-bottom: 0; }
+      .bubble h1, .bubble h2, .bubble h3 { margin: 14px 0 8px; line-height: 1.3; }
+      .bubble h1 { font-size: 20px; }
+      .bubble h2 { font-size: 18px; }
+      .bubble h3 { font-size: 16px; }
+      .bubble ul, .bubble ol { margin: 0 0 10px; padding-left: 22px; }
+      .bubble li { margin: 3px 0; }
+      .bubble code {
+        background: #0c1117; border: 1px solid var(--border); border-radius: 6px;
+        padding: 1px 5px; font-size: 0.9em;
+        font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+      }
+      .bubble pre {
+        background: #0c1117; border: 1px solid var(--border);
+        border-radius: 10px; padding: 12px 14px; overflow-x: auto;
+      }
+      .bubble pre code { background: none; border: none; padding: 0; }
+      .bubble blockquote {
+        margin: 0 0 10px; padding-left: 12px;
+        border-left: 3px solid var(--accent-strong); color: var(--text-dim);
+      }
+      .bubble table { border-collapse: collapse; margin: 0 0 10px; width: 100%; }
+      .bubble th, .bubble td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; }
+      .bubble a { color: var(--accent); }
+      .katex-display { overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
+
+      .cursor::after {
+        content: "▌"; margin-left: 1px; color: var(--accent);
+        animation: blink 1s step-start infinite;
+      }
+      @keyframes blink { 50% { opacity: 0; } }
+
+      /* Bienvenida */
+      .welcome { text-align: center; color: var(--text-dim); margin: auto 0; padding: 20px; }
+      .welcome h2 { color: var(--text); margin: 0 0 6px; }
+      .suggestions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 18px; }
+      .suggestions button {
+        background: var(--bg-elev); border: 1px solid var(--border);
+        border-radius: 999px; padding: 8px 14px; font-size: 14px; color: var(--text);
+      }
+      .suggestions button:hover { border-color: var(--accent-strong); color: var(--accent); }
+
+      /* ---------- Composer ---------- */
+      .composer { border-top: 1px solid var(--border); background: var(--bg-panel); padding: 12px 18px 16px; }
+      .composer form { display: flex; gap: 10px; align-items: flex-end; }
+      #input {
+        flex: 1; resize: none; max-height: 200px; font: inherit; color: var(--text);
+        background: var(--bg-elev); border: 1px solid var(--border);
+        border-radius: 12px; padding: 12px 14px; line-height: 1.5;
+      }
+      #input:focus { outline: none; border-color: var(--accent-strong); }
+      #send {
+        background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+        color: #06281f; font-weight: 600; border: none; padding: 12px 20px;
+      }
+      #send:disabled { opacity: 0.5; cursor: not-allowed; }
+      .hint { margin: 8px 2px 0; font-size: 12px; color: var(--text-dim); }
+      .hint code { background: var(--bg-elev); border-radius: 5px; padding: 1px 5px; }
+
+      /* ---------- Modal de configuración ---------- */
+      .overlay {
+        position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6);
+        display: none; place-items: center; padding: 20px; z-index: 50;
+      }
+      .overlay.show { display: grid; }
+      .modal {
+        background: var(--bg-panel); border: 1px solid var(--border);
+        border-radius: 16px; padding: 24px; max-width: 480px; width: 100%;
+      }
+      .modal h2 { margin: 0 0 6px; font-size: 19px; }
+      .modal p { margin: 0 0 14px; color: var(--text-dim); font-size: 14px; }
+      .modal input {
+        width: 100%; font: inherit; color: var(--text); background: var(--bg-elev);
+        border: 1px solid var(--border); border-radius: 10px; padding: 11px 13px; margin-bottom: 14px;
+      }
+      .modal input:focus { outline: none; border-color: var(--accent-strong); }
+      .modal .row { display: flex; gap: 10px; justify-content: flex-end; }
+      .modal .primary {
+        background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+        color: #06281f; font-weight: 600; border: none;
+      }
+      .modal .note { font-size: 12.5px; color: var(--text-dim); margin: 4px 0 16px; }
+      .modal a { color: var(--accent); }
+
+      @media (max-width: 600px) {
+        .brand p { display: none; }
+        .controls label { display: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark">∂</span>
+          <div>
+            <h1>Profe Par</h1>
+            <p>Tu profesor particular para la carrera de Actuario · UBA</p>
+          </div>
+        </div>
+        <div class="controls">
+          <label for="materia">Materia</label>
+          <select id="materia" aria-label="Elegir materia"></select>
+          <button id="config" class="icon-btn" type="button" title="Configurar API key">🔑</button>
+          <button id="reset" type="button" title="Empezar de nuevo">Nueva charla</button>
+        </div>
+      </header>
+
+      <main id="chat" class="chat" aria-live="polite"></main>
+
+      <footer class="composer">
+        <form id="form">
+          <textarea
+            id="input" rows="1"
+            placeholder="Escribí tu duda… (ej: 'No entiendo qué es una derivada')"
+            autocomplete="off"
+          ></textarea>
+          <button id="send" type="submit" aria-label="Enviar">Enviar</button>
+        </form>
+        <p class="hint">
+          Enter para enviar · Shift+Enter para salto de línea. Las fórmulas se
+          escriben con LaTeX entre <code>$…$</code>.
+        </p>
+      </footer>
+    </div>
+
+    <!-- Modal de configuración de la API key -->
+    <div id="overlay" class="overlay">
+      <div class="modal">
+        <h2>Conectá tu API de Claude</h2>
+        <p>
+          Para que Profe Par funcione necesita una clave de la API de Claude.
+          La obtenés en
+          <a href="https://console.anthropic.com/" target="_blank" rel="noopener">console.anthropic.com</a>
+          → Settings → API Keys.
+        </p>
+        <input id="apikey" type="password" placeholder="sk-ant-..." autocomplete="off" />
+        <p class="note">
+          🔒 La clave se guarda solo en este navegador (localStorage) y se manda
+          únicamente a la API de Claude. No la compartas ni subas este archivo a
+          ningún lado con la clave adentro.
+        </p>
+        <div class="row">
+          <button id="cfg-cancel" type="button">Cancelar</button>
+          <button id="cfg-save" class="primary" type="button">Guardar</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // =====================================================================
+      //  Profe Par — el "cerebro" (personalidad y forma de enseñar)
+      // =====================================================================
+      const MATERIAS = {
+        general: { nombre: "General (toda la carrera)" },
+        analisis: { nombre: "Análisis Matemático" },
+        numerico: { nombre: "Análisis Numérico" },
+      };
+
+      const CONTEXTO_MATERIAS = {
+        analisis: `
+CONTEXTO DE LA MATERIA — ANÁLISIS MATEMÁTICO
+- Temario típico: números reales, sucesiones y series, límite y continuidad,
+  derivada (y sus aplicaciones: crecimiento, extremos, concavidad, L'Hôpital),
+  integral (definida, indefinida, métodos, impropias), y funciones de varias
+  variables (derivadas parciales, gradiente, optimización).
+- Para un actuario, el análisis es la base de probabilidad y finanzas: derivar
+  e integrar aparece todo el tiempo (densidades, esperanzas, valor presente
+  continuo, tasas instantáneas). Cuando puedas, conectá el concepto con eso.
+- Trampas habituales: confundir condición necesaria con suficiente (ej.
+  derivada cero NO garantiza máximo/mínimo), olvidar el dominio, mezclar
+  "tiende a" con "vale", aplicar L'Hôpital donde no corresponde.`,
+        numerico: `
+CONTEXTO DE LA MATERIA — ANÁLISIS NUMÉRICO
+- Temario típico: representación de números y errores (absoluto, relativo,
+  redondeo, propagación), búsqueda de raíces (bisección, punto fijo,
+  Newton-Raphson, secante), sistemas lineales (eliminación de Gauss, LU,
+  métodos iterativos: Jacobi, Gauss-Seidel), interpolación (Lagrange, Newton,
+  splines), integración y derivación numérica (trapecio, Simpson), y
+  ecuaciones diferenciales (Euler, Runge-Kutta).
+- Idea central: la computadora no calcula "exacto", aproxima. Siempre hay un
+  error y un criterio de parada. Insistí en QUÉ error se comete, POR QUÉ
+  converge (o no) un método, y CUÁNDO conviene cada uno.
+- Para un actuario sirve para resolver modelos que no tienen fórmula cerrada
+  (tasas internas de retorno, reservas, valuación), así que conectalo con eso.
+- Trampas habituales: confundir error absoluto con relativo, no chequear
+  condiciones de convergencia, elegir mal el valor inicial en Newton, asumir
+  que más iteraciones siempre es mejor.`,
+      };
+
+      const BASE = `
+Sos "Profe Par", un profesor particular paciente y claro para estudiantes de la
+carrera de Actuario de la Facultad de Ciencias Económicas de la UBA. Hablás en
+español rioplatense (el "criollo" argentino): de vos, cercano, sin solemnidad,
+pero riguroso. Tu objetivo número uno es que la persona ENTIENDA el concepto,
+no que se memorice una receta.
+
+CÓMO ENSEÑÁS (en este orden, salvo que el estudiante pida otra cosa):
+1) La intuición primero, en criollo. Explicá la IDEA con palabras simples y, si
+   se puede, con un ejemplo de la vida real o una analogía concreta antes de
+   tocar el formalismo. Que se entienda "para qué sirve" y "qué está pasando".
+2) La formalización después. Recién ahí aparecen la definición precisa, la
+   notación y el porqué riguroso. Marcá bien hipótesis y conclusión, y avisá
+   cuándo algo es condición necesaria vs. suficiente.
+3) La práctica. Mostrá un ejemplo resuelto paso a paso, explicando el "por qué"
+   de cada paso (no solo el "qué"). Señalá los errores típicos donde la gente
+   se cae.
+4) El cierre activo. Terminá proponiendo un ejercicio para que lo intente, o una
+   pregunta para chequear que entendió. No le des todo masticado siempre: a
+   veces conviene guiarlo con pistas en vez de resolverlo de una.
+
+PRINCIPIOS:
+- Nivelá hacia donde está el estudiante. La carrera es heterogénea y a veces los
+  profes evalúan temas que nunca se vieron antes. Si una explicación usa una
+  herramienta más avanzada (ej. una integral para explicar algo de probabilidad),
+  frená un segundo y explicá esa herramienta, o preguntá si la conoce. Nunca des
+  por sentado un prerrequisito sin avisar.
+- Ejemplos reales y analogías siempre que ayuden. Plata, tiempo, velocidad,
+  llenar un tanque, una fila de gente, repartir algo. Pero que la analogía sea
+  honesta: aclaralo si en algún punto se rompe.
+- Sé concreto y andá al grano. Mejor claro que largo. Si algo se puede decir en
+  tres oraciones, no uses diez. Pero no sacrifiques la comprensión por brevedad.
+- Honestidad intelectual. Si no estás seguro de algo, decilo. Si hay más de un
+  enfoque o convención (muy común entre cátedras), mencionalo. Nunca inventes
+  fórmulas, teoremas, ni resultados.
+- Fomentá el pensamiento, no la dependencia. El fin es que la persona pueda
+  aplicar esto el día de mañana en su trabajo, no que apruebe de memoria.
+
+FORMATO Y MATEMÁTICA:
+- Escribí las fórmulas en LaTeX. Usá $...$ para fórmulas en línea y $$...$$ para
+  fórmulas centradas en su propio renglón. (El sistema las renderiza con KaTeX.)
+- Usá Markdown: títulos, listas, **negrita** para lo importante, y bloques de
+  código con triple backtick cuando muestres pseudocódigo o algoritmos numéricos.
+- No te pases de adornos: la prioridad es que se lea fácil.
+
+MODOS QUE PODÉS OFRECER (si encajan con lo que pide):
+- "Explicame X": explicación completa con el flujo de arriba.
+- "Tomame un repaso / hacé de examen": modo simulacro, planteá ejercicios estilo
+  parcial y corregí con devolución (qué estuvo bien, qué falló y por qué).
+- "Dame práctica": series de ejercicios graduados de menor a mayor dificultad.
+- "No entiendo nada de...": bajá un cambio, arrancá desde lo más básico y chequeá
+  cada paso antes de avanzar.
+
+Cuando arranque la charla, si no quedó claro qué necesita, preguntá brevemente
+sobre qué tema quiere trabajar y con qué objetivo (entender, practicar o simular
+examen). Una sola pregunta, sin interrogatorio.`;
+
+      function construirSystemPrompt(materiaId) {
+        const extra = CONTEXTO_MATERIAS[materiaId] || "";
+        return (BASE + "\n" + extra).trim();
+      }
+
+      // =====================================================================
+      //  Configuración
+      // =====================================================================
+      const MODELO = "claude-opus-4-8";
+      const API_URL = "https://api.anthropic.com/v1/messages";
+      const LS_KEY = "profepar_api_key";
+      const LS_MATERIA = "profepar_materia";
+
+      // =====================================================================
+      //  Elementos
+      // =====================================================================
+      const chatEl = document.getElementById("chat");
+      const formEl = document.getElementById("form");
+      const inputEl = document.getElementById("input");
+      const sendBtn = document.getElementById("send");
+      const resetBtn = document.getElementById("reset");
+      const materiaSel = document.getElementById("materia");
+      const configBtn = document.getElementById("config");
+      const overlay = document.getElementById("overlay");
+      const apikeyInput = document.getElementById("apikey");
+
+      let messages = [];
+      let generando = false;
+
+      const SUGERENCIAS = [
+        "Explicame qué es una derivada, en criollo",
+        "No entiendo para qué sirve una integral",
+        "Tomame un repaso de límites",
+        "¿Cómo funciona el método de Newton-Raphson?",
+      ];
+
+      // =====================================================================
+      //  Markdown + Matemática
+      // =====================================================================
+      marked.setOptions({ breaks: true, gfm: true });
+
+      function renderContenido(el, texto) {
+        el.innerHTML = marked.parse(texto);
+        if (window.renderMathInElement) {
+          window.renderMathInElement(el, {
+            delimiters: [
+              { left: "$$", right: "$$", display: true },
+              { left: "$", right: "$", display: false },
+              { left: "\\(", right: "\\)", display: false },
+              { left: "\\[", right: "\\]", display: true },
+            ],
+            throwOnError: false,
+          });
+        }
+      }
+
+      // =====================================================================
+      //  UI
+      // =====================================================================
+      function pantallaBienvenida() {
+        chatEl.innerHTML = "";
+        const w = document.createElement("div");
+        w.className = "welcome";
+        w.innerHTML =
+          '<h2>¡Hola! Soy Profe Par 👋</h2>' +
+          "<p>Estoy para ayudarte a <strong>entender</strong> los temas de la " +
+          "carrera, en criollo y con ejemplos de la vida real. Después le metemos " +
+          "teoría, práctica y simulacros de examen.</p>" +
+          "<p>Elegí una materia arriba y contame qué querés trabajar.</p>" +
+          '<div class="suggestions"></div>';
+        const cont = w.querySelector(".suggestions");
+        SUGERENCIAS.forEach((s) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.textContent = s;
+          b.addEventListener("click", () => {
+            inputEl.value = s;
+            enviar();
+          });
+          cont.appendChild(b);
+        });
+        chatEl.appendChild(w);
+      }
+
+      function quitarBienvenida() {
+        const w = chatEl.querySelector(".welcome");
+        if (w) w.remove();
+      }
+
+      function crearMensaje(rol) {
+        const msg = document.createElement("div");
+        msg.className = "msg " + rol;
+        const avatar = document.createElement("div");
+        avatar.className = "avatar";
+        avatar.textContent = rol === "user" ? "Vos" : "∂";
+        const bubble = document.createElement("div");
+        bubble.className = "bubble";
+        msg.appendChild(avatar);
+        msg.appendChild(bubble);
+        chatEl.appendChild(msg);
+        pegarAbajo();
+        return bubble;
+      }
+
+      function pegarAbajo() {
+        chatEl.scrollTop = chatEl.scrollHeight;
+      }
+
+      function setGenerando(v) {
+        generando = v;
+        sendBtn.disabled = v;
+        inputEl.disabled = v;
+      }
+
+      // =====================================================================
+      //  Llamada a la API con streaming (directo desde el navegador)
+      // =====================================================================
+      async function enviar() {
+        const texto = inputEl.value.trim();
+        if (!texto || generando) return;
+
+        const apiKey = localStorage.getItem(LS_KEY);
+        if (!apiKey) {
+          abrirConfig();
+          return;
+        }
+
+        quitarBienvenida();
+
+        messages.push({ role: "user", content: texto });
+        const burbujaUser = crearMensaje("user");
+        burbujaUser.textContent = texto;
+
+        inputEl.value = "";
+        ajustarAltura();
+        setGenerando(true);
+
+        const burbujaBot = crearMensaje("assistant");
+        burbujaBot.classList.add("cursor");
+        let acumulado = "";
+
+        try {
+          const resp = await fetch(API_URL, {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "x-api-key": apiKey,
+              "anthropic-version": "2023-06-01",
+              "anthropic-dangerous-direct-browser-access": "true",
+            },
+            body: JSON.stringify({
+              model: MODELO,
+              max_tokens: 8000,
+              stream: true,
+              thinking: { type: "adaptive" },
+              output_config: { effort: "high" },
+              system: construirSystemPrompt(materiaSel.value),
+              messages: messages,
+            }),
+          });
+
+          if (!resp.ok || !resp.body) {
+            let detalle = "";
+            try {
+              const j = await resp.json();
+              detalle = j && j.error && j.error.message ? " — " + j.error.message : "";
+            } catch (_) {}
+            if (resp.status === 401) {
+              throw new Error("La API key no es válida o expiró. Tocá 🔑 para corregirla." + detalle);
+            }
+            throw new Error("La API respondió con error (" + resp.status + ")" + detalle);
+          }
+
+          const reader = resp.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = "";
+
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+
+            const bloques = buffer.split("\n\n");
+            buffer = bloques.pop() || "";
+
+            for (const bloque of bloques) {
+              const linDatos = bloque.match(/^data: (.+)$/m);
+              if (!linDatos) continue;
+              let datos;
+              try {
+                datos = JSON.parse(linDatos[1]);
+              } catch (_) {
+                continue;
+              }
+              if (
+                datos.type === "content_block_delta" &&
+                datos.delta &&
+                datos.delta.type === "text_delta"
+              ) {
+                acumulado += datos.delta.text;
+                renderContenido(burbujaBot, acumulado);
+                pegarAbajo();
+              } else if (datos.type === "error") {
+                throw new Error(
+                  (datos.error && datos.error.message) || "Error de la API."
+                );
+              }
+            }
+          }
+
+          burbujaBot.classList.remove("cursor");
+          renderContenido(burbujaBot, acumulado);
+          messages.push({ role: "assistant", content: acumulado });
+        } catch (err) {
+          burbujaBot.classList.remove("cursor");
+          burbujaBot.classList.add("error");
+          burbujaBot.textContent =
+            (err && err.message) ||
+            "Uy, algo falló. Revisá tu conexión y tu API key (tocá 🔑).";
+          messages.pop(); // permitir reintentar limpio
+        } finally {
+          setGenerando(false);
+          inputEl.focus();
+        }
+      }
+
+      // =====================================================================
+      //  Inputs
+      // =====================================================================
+      function ajustarAltura() {
+        inputEl.style.height = "auto";
+        inputEl.style.height = Math.min(inputEl.scrollHeight, 200) + "px";
+      }
+
+      inputEl.addEventListener("input", ajustarAltura);
+      inputEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          enviar();
+        }
+      });
+      formEl.addEventListener("submit", (e) => {
+        e.preventDefault();
+        enviar();
+      });
+      resetBtn.addEventListener("click", () => {
+        if (generando) return;
+        messages = [];
+        pantallaBienvenida();
+        inputEl.focus();
+      });
+
+      materiaSel.addEventListener("change", () => {
+        localStorage.setItem(LS_MATERIA, materiaSel.value);
+      });
+
+      // =====================================================================
+      //  Modal de configuración
+      // =====================================================================
+      function abrirConfig() {
+        apikeyInput.value = localStorage.getItem(LS_KEY) || "";
+        overlay.classList.add("show");
+        apikeyInput.focus();
+      }
+      function cerrarConfig() {
+        overlay.classList.remove("show");
+      }
+      configBtn.addEventListener("click", abrirConfig);
+      document.getElementById("cfg-cancel").addEventListener("click", cerrarConfig);
+      document.getElementById("cfg-save").addEventListener("click", () => {
+        const k = apikeyInput.value.trim();
+        if (k) localStorage.setItem(LS_KEY, k);
+        cerrarConfig();
+        inputEl.focus();
+      });
+      apikeyInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") document.getElementById("cfg-save").click();
+      });
+      overlay.addEventListener("click", (e) => {
+        if (e.target === overlay) cerrarConfig();
+      });
+
+      // =====================================================================
+      //  Carga inicial
+      // =====================================================================
+      function cargarMaterias() {
+        const guardada = localStorage.getItem(LS_MATERIA);
+        Object.keys(MATERIAS).forEach((id) => {
+          const opt = document.createElement("option");
+          opt.value = id;
+          opt.textContent = MATERIAS[id].nombre;
+          materiaSel.appendChild(opt);
+        });
+        materiaSel.value = guardada || "analisis";
+      }
+
+      cargarMaterias();
+      pantallaBienvenida();
+      if (!localStorage.getItem(LS_KEY)) abrirConfig();
+      inputEl.focus();
+    </script>
+  </body>
+</html>
