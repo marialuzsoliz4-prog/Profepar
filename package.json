@@ -1,0 +1,19 @@
+{
+  "name": "profepar",
+  "version": "0.1.0",
+  "description": "Asistente personal / profesor particular para la carrera de Actuario (UBA, FCE). Explica conceptos en criollo, con ejemplos de la vida real, y refuerza con teoría, práctica y simulacros.",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.70.0",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2"
+  }
+}
